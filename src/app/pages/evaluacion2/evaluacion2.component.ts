@@ -176,11 +176,11 @@ export class Evaluacion2Component implements OnInit {
   /** Devuelve true si alguno de los campos del estudiante está vacío */
   tieneCamposVacios(): boolean {
     const values = this.evaluacion2Form.getRawValue();
-    
+
     // 1. Materia (sentenceSubject)
     if (!values.sentenceSubject) return true;
     if (values.sentenceSubject === 'Other' && (!values.other || !values.other.otherSubject)) return true;
-    
+
     // 2. Secciones dinámicas (Likert)
     for (let sIndex = 0; sIndex < this.sections.length; sIndex++) {
       for (let qIndex = 0; qIndex < this.sections[sIndex].questions.length; qIndex++) {
@@ -188,7 +188,7 @@ export class Evaluacion2Component implements OnInit {
         if (val === null || val === undefined || val === '') return true;
       }
     }
-    
+
     // 3. Fundamentación Normativa
     if (!values.judgeAnalysis) return true;
     if (!values.reasonsNormative) return true;
@@ -199,7 +199,7 @@ export class Evaluacion2Component implements OnInit {
       if (!values.recursoHorizontalTipo) return true;
       if (values.recursoHorizontalTipo === 'otro' && !values.recursoHorizontalOtro) return true;
     }
-    
+
     if (!values.recursosVerticales) return true;
     if (values.recursosVerticales === 'si') {
       if (!values.recursoVerticalTipo) return true;
@@ -256,6 +256,9 @@ export class Evaluacion2Component implements OnInit {
       saved: [false],
       docenteSaved: [false],
       sentenceSubject: [''],
+      other: this.fb.group({
+        otherSubject: ['']
+      }),
       judgeAnalysis: [''],
       reasonsNormative: [''],
       recursosHorizontales: [''],
@@ -417,11 +420,11 @@ export class Evaluacion2Component implements OnInit {
     this.isSubmitting = true;
     this.cargando = true;
     const analisisData = this.evaluacion2Form.value;
-    
+
     if (!this.isDocente && fromGuardarYContinuar) {
       analisisData.saved = true;
     }
-    
+
     if (this.isDocente && fromGuardarYContinuar) {
       analisisData.docenteSaved = true;
     }

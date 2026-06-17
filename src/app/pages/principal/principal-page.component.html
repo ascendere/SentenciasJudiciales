@@ -233,7 +233,7 @@
           </p>
           <!-- NUEVO: BOTÓN DESBLOQUEAR PARA BÚSQUEDA ESTUDIANTE (Si es admin y la busca) -->
           <div
-            *ngIf="sentenciaEncontrada.isLocked && (currentUserData?.isAdmin || currentUserData?.role === 'administrador')"
+            *ngIf="sentenciaEncontrada.isLocked && currentUserData?.isAdmin"
             style="margin-top: 10px;">
             <button class="bttn-admin-tool" style="background-color: #d9534f;"
               (click)="desbloquearSentencia(sentenciaEncontrada)">

@@ -2,7 +2,7 @@
 
 <div class="inputs-sent" style="max-width: 80%; margin: auto;">
   <div class="alert-content">
-    <div *ngFor="let alerta of alertas; let i = index" class="alerta" (click)="cerrarAlerta(i)">
+    <div *ngFor="let alerta of erroresCarga; let i = index" class="alerta" (click)="erroresCarga.splice(i, 1)">
       <p>{{ alerta }}</p>
     </div>
   </div>
@@ -29,10 +29,12 @@
           <div class="autocomplete-container">
             <input type="text" id="nuevo_docente_search" name="nuevo_docente_search" class="docente-input"
               placeholder="Escriba el nombre del nuevo docente..." [(ngModel)]="searchTermNuevo"
-              (input)="filterDocentesNuevo()" (focus)="showDropdownNuevo = true" (blur)="hideDropdownNuevo()"
+              (input)="filterDocentesNuevo()" (focus)="showDropdownNuevo = true" (click)="showDropdownNuevo = true" (blur)="hideDropdownNuevo()"
+              (keydown.enter)="confirmarDocenteNuevo($event)"
               autocomplete="off">
 
-            <ul class="autocomplete-list" *ngIf="showDropdownNuevo && filteredDocentesNuevo.length > 0">
+            <ul class="autocomplete-list" *ngIf="showDropdownNuevo && filteredDocentesNuevo.length > 0"
+              (mousedown)="$event.preventDefault()">
               <li *ngFor="let docente of filteredDocentesNuevo" (click)="selectDocenteNuevo(docente)">
                 <strong>{{ docente.name }}</strong> <br>
                 <small style="color: #666;">{{ docente.email }}</small>
@@ -286,9 +288,11 @@
         <div class="autocomplete-container">
           <input type="text" id="teacher-search" name="teacher-search" class="docente-input"
             placeholder="Escriba el nombre del docente..." [(ngModel)]="searchTermDocente" (input)="filterDocentes()"
-            (focus)="showDropdown = true" (blur)="hideDropdown()" autocomplete="off" required>
+            (focus)="showDropdown = true" (click)="showDropdown = true" (blur)="hideDropdown()"
+            (keydown.enter)="confirmarDocente($event)" autocomplete="off" required>
 
-          <ul class="autocomplete-list" *ngIf="showDropdown && filteredDocentes.length > 0">
+          <ul class="autocomplete-list" *ngIf="showDropdown && filteredDocentes.length > 0"
+            (mousedown)="$event.preventDefault()">
             <li *ngFor="let docente of filteredDocentes" (click)="selectDocente(docente)">
               <strong>{{ docente.name }}</strong> <br>
               <small style="color: #666;">{{ docente.email }}</small>
@@ -298,6 +302,9 @@
             No se encontraron docentes.
           </div>
         </div>
+        <small class="aviso-docente" *ngIf="searchTermDocente && !sentencia.email_docente && !showDropdown">
+          Seleccione un docente de la lista para completar el correo.
+        </small>
       </div>
 
       <div class="dato-sent">
@@ -329,6 +336,11 @@
 
     <!-- GUARDAR -->
     <div class="save">
+      <div class="errores-guardar" role="alert">
+        <div *ngFor="let alerta of alertas; let i = index" class="alerta" (click)="cerrarAlerta(i)">
+          <p>{{ alerta }}</p>
+        </div>
+      </div>
       <button class="bttn-stnd" type="submit" [disabled]="cargando" style="width: 250px; font-size: 1.1em; padding: 10px; justify-content: center; align-items: center;">Guardar Sentencia</button>
       <button class="custom-button" type="button" *ngIf="cargando" disabled style="width: 250px; padding: 10px;">
         <div class="spinner"></div>

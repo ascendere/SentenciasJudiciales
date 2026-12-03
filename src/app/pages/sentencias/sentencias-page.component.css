@@ -107,6 +107,10 @@ body {
   background-color: #e3f2fd;
 }
 
+.aviso-docente {
+  color: #b00020;
+}
+
 .no-results {
   position: absolute;
   top: 100%;
@@ -159,6 +163,13 @@ body {
   justify-content: center;
   display: flex;
   flex-direction: column;
+}
+
+.errores-guardar .alerta {
+  width: 320px;
+  max-width: 100%;
+  align-items: center;
+  text-align: center;
 }
 
 .save .bttn-stnd {

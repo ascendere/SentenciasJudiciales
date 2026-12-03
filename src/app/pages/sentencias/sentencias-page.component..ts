@@ -79,7 +79,8 @@ export class SentenciasPageComponent implements OnInit {
   docentes$: Observable<any[]> = new Observable<any[]>();
   selectedFile: File | null = null;
   archivoMensaje: string = 'Sin subir archivo';
-  alertas: string[] = [];
+  alertas: string[] = []; // Errores al guardar, junto al botón
+  erroresCarga: string[] = []; // Errores al abrir una sentencia, arriba
   mensajeExito: string = '';
   mostrarMensajeExito: boolean = false;
   alertModalVisible: boolean = false;
@@ -180,13 +181,14 @@ export class SentenciasPageComponent implements OnInit {
       .pipe(
         map((docentes: any[]) => {
           const docentesActivos = docentes.filter(d => d.isActive !== false);
-          return docentesActivos.sort((a, b) => a.name.localeCompare(b.name));
+          return docentesActivos.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         })
       )
       .subscribe(data => {
         this.docentesLista = data;
-        this.filteredDocentes = data;
-        this.filteredDocentesNuevo = data;
+        // Si el usuario ya estaba escribiendo cuando llegó la lista, se respeta su búsqueda
+        this.filteredDocentes = this.sentencia.email_docente ? data : this.buscarDocentes(this.searchTermDocente);
+        this.filteredDocentesNuevo = this.nuevoEmailDocente ? data : this.buscarDocentes(this.searchTermNuevo);
       });
 
     this.docentes$ = this.firestore
@@ -295,11 +297,34 @@ export class SentenciasPageComponent implements OnInit {
   }
 
   // BUSCADORES
-  filterDocentes() {
-    const term = this.searchTermDocente.toLowerCase();
-    this.filteredDocentes = this.docentesLista.filter(doc =>
-      doc.name.toLowerCase().includes(term) || doc.email.toLowerCase().includes(term)
+  // Ignora mayúsculas, tildes y espacios repetidos
+  private normalizar(texto: string): string {
+    return (texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  private buscarDocentes(termino: string): any[] {
+    const palabras = this.normalizar(termino).split(' ');
+    return this.docentesLista.filter(doc => {
+      const texto = this.normalizar(`${doc.name || ''} ${doc.email || ''}`);
+      return palabras.every(palabra => texto.includes(palabra));
+    });
+  }
+
+  // Docente cuyo nombre o correo coincide por completo con lo escrito (solo si es único)
+  private docenteExacto(termino: string): any | null {
+    const buscado = this.normalizar(termino);
+    if (!buscado) { return null; }
+    const coincidencias = this.docentesLista.filter(doc =>
+      this.normalizar(doc.name) === buscado || this.normalizar(doc.email) === buscado
     );
+    return coincidencias.length === 1 ? coincidencias[0] : null;
+  }
+
+  filterDocentes() {
+    // Al cambiar el texto, la selección anterior deja de ser válida
+    this.sentencia.nombre_docente = '';
+    this.sentencia.email_docente = '';
+    this.filteredDocentes = this.buscarDocentes(this.searchTermDocente);
     this.showDropdown = true;
   }
   selectDocente(docente: any) {
@@ -308,13 +333,22 @@ export class SentenciasPageComponent implements OnInit {
     this.sentencia.email_docente = docente.email;
     this.showDropdown = false;
   }
-  hideDropdown() { setTimeout(() => { this.showDropdown = false; }, 200); }
+  confirmarDocente(event: Event) {
+    event.preventDefault(); // Evita que Enter envíe el formulario
+    if (this.showDropdown && this.filteredDocentes.length === 1) {
+      this.selectDocente(this.filteredDocentes[0]);
+    }
+  }
+  hideDropdown() {
+    this.showDropdown = false;
+    const docente = this.sentencia.email_docente ? null : this.docenteExacto(this.searchTermDocente);
+    if (docente) { this.selectDocente(docente); }
+  }
 
   filterDocentesNuevo() {
-    const term = this.searchTermNuevo.toLowerCase();
-    this.filteredDocentesNuevo = this.docentesLista.filter(doc =>
-      doc.name.toLowerCase().includes(term) || doc.email.toLowerCase().includes(term)
-    );
+    this.nuevoDocente = '';
+    this.nuevoEmailDocente = '';
+    this.filteredDocentesNuevo = this.buscarDocentes(this.searchTermNuevo);
     this.showDropdownNuevo = true;
   }
   selectDocenteNuevo(docente: any) {
@@ -323,7 +357,17 @@ export class SentenciasPageComponent implements OnInit {
     this.nuevoEmailDocente = docente.email;
     this.showDropdownNuevo = false;
   }
-  hideDropdownNuevo() { setTimeout(() => { this.showDropdownNuevo = false; }, 200); }
+  confirmarDocenteNuevo(event: Event) {
+    event.preventDefault();
+    if (this.showDropdownNuevo && this.filteredDocentesNuevo.length === 1) {
+      this.selectDocenteNuevo(this.filteredDocentesNuevo[0]);
+    }
+  }
+  hideDropdownNuevo() {
+    this.showDropdownNuevo = false;
+    const docente = this.nuevoEmailDocente ? null : this.docenteExacto(this.searchTermNuevo);
+    if (docente) { this.selectDocenteNuevo(docente); }
+  }
 
   obtenerPeriodoActivoDesdeBD() {
     this.firestore.collection('periodoAcademico', ref => ref.where('activo', '==', true).limit(1)
@@ -352,11 +396,11 @@ export class SentenciasPageComponent implements OnInit {
             this.fileLoaded = true;
           }
         } else {
-          this.alertas.push(`No se encontró ninguna sentencia con el número: ${numeroProceso}`);
+          this.erroresCarga.push(`No se encontró ninguna sentencia con el número: ${numeroProceso}`);
           setTimeout(() => this.router.navigate(['/principal']), 3000);
         }
       },
-      error => { this.alertas.push('Error al cargar la sentencia: ' + error.message); }
+      error => { this.erroresCarga.push('Error al cargar la sentencia: ' + error.message); }
     );
   }
 
@@ -384,11 +428,11 @@ export class SentenciasPageComponent implements OnInit {
             this.cargarSentencia(numeroProceso, emailEstudiante);
             return;
           }
-          this.alertas.push(`No se encontró la sentencia.`);
+          this.erroresCarga.push(`No se encontró la sentencia.`);
           setTimeout(() => { this.router.navigate(['/principal']); }, 3000);
         }
       },
-      error => { this.alertas.push('Error al cargar la sentencia: ' + error.message); }
+      error => { this.erroresCarga.push('Error al cargar la sentencia: ' + error.message); }
     );
   }
 
@@ -438,6 +482,18 @@ export class SentenciasPageComponent implements OnInit {
       return;
     }
 
+    if (!this.sentencia.nombre_docente || !this.sentencia.email_docente) {
+      this.alertas.push('Debe seleccionar un docente válido de la lista.');
+      this.cargando = false;
+      return;
+    }
+
+    if (this.isEditMode && !this.continuaDocente && (!this.nuevoDocente || !this.nuevoEmailDocente)) {
+      this.alertas.push('Debe seleccionar el nuevo docente de la lista.');
+      this.cargando = false;
+      return;
+    }
+
     if (this.isEditMode) {
       if (!this.isAdmin) {
         this.procederConActualizacion();
@@ -471,13 +527,6 @@ export class SentenciasPageComponent implements OnInit {
       resolve();
     });
 
-    const checkDocente = new Promise<void>((resolve) => {
-      if (!this.sentencia.nombre_docente || !this.sentencia.email_docente) {
-        this.alertas.push('Debe seleccionar un docente válido de la lista.');
-      }
-      resolve();
-    });
-
     const checkNumeroProceso = new Promise<void>((resolve) => {
       this.firestore.collection('sentencias', ref => ref.where('numero_proceso', '==', this.sentencia.numero_proceso)
       ).get().subscribe(querySnapshot => {
@@ -487,7 +536,7 @@ export class SentenciasPageComponent implements OnInit {
       });
     });
 
-    Promise.all([checkArchivo, checkDocente, checkNumeroProceso]).then(() => {
+    Promise.all([checkArchivo, checkNumeroProceso]).then(() => {
       if (this.alertas.length === 0) {
         this.uploadFileAndSaveSentencia();
       } else {
